@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
+import { toPng } from 'html-to-image';
 import {
   Play,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   BrainCircuit,
   Lightbulb,
   Info,
+  Download,
 } from 'lucide-react';
 
 const TYPES_INFO = {
@@ -193,6 +195,8 @@ export default function HollandCareerTest() {
   const [step, setStep] = useState('welcome');
   const [currentPage, setCurrentPage] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState(new Set());
+  const [isDownloading, setIsDownloading] = useState(false);
+  const resultCaptureRef = useRef(null);
 
   const QUESTIONS_PER_PAGE = 10;
   const totalPages = Math.ceil(QUESTIONS.length / QUESTIONS_PER_PAGE);
@@ -256,6 +260,35 @@ export default function HollandCareerTest() {
     setCurrentPage(0);
     setSelectedAnswers(new Set());
     scrollToTop();
+  };
+
+  const downloadResultImage = async () => {
+    if (!resultCaptureRef.current || isDownloading) {
+      return;
+    }
+
+    setIsDownloading(true);
+    try {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
+      const dataUrl = await toPng(resultCaptureRef.current, {
+        cacheBust: true,
+        pixelRatio: Math.max(3, window.devicePixelRatio || 1),
+        backgroundColor: '#f8fafc',
+      });
+
+      const link = document.createElement('a');
+      link.download = `holland-career-test-${results.code}.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch (error) {
+      console.error('Failed to generate result screenshot:', error);
+      window.alert('截圖下載失敗，請稍後再試。');
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   if (step === 'welcome') {
@@ -417,7 +450,7 @@ export default function HollandCareerTest() {
 
   return (
     <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6 lg:px-8 font-sans text-slate-800">
-      <div className="max-w-4xl mx-auto space-y-8">
+      <div ref={resultCaptureRef} className="max-w-4xl mx-auto space-y-8">
         <div className="text-center space-y-4 animate-fade-in-up">
           <h1 className="text-4xl font-extrabold text-slate-900">您的職業代碼分析結果</h1>
           <p className="text-lg text-slate-600">基於您的選擇，以下是您的潛力分析與職涯建議</p>
@@ -428,7 +461,13 @@ export default function HollandCareerTest() {
           style={{ animationDelay: '0.1s' }}
         >
           <div className="bg-indigo-900 p-8 text-center relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
+            <div
+              className="absolute top-0 left-0 w-full h-full opacity-20"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle at 15% 25%, rgba(255,255,255,0.35), transparent 35%), radial-gradient(circle at 80% 30%, rgba(255,255,255,0.22), transparent 28%), linear-gradient(140deg, rgba(255,255,255,0.12), rgba(255,255,255,0))',
+              }}
+            ></div>
             <h2 className="text-indigo-100 text-lg font-medium tracking-widest mb-2 relative z-10">
               你的核心霍爾蘭代碼
             </h2>
@@ -532,6 +571,21 @@ export default function HollandCareerTest() {
             重新進行測驗
           </button>
         </div>
+      </div>
+
+      <div className="max-w-4xl mx-auto -mt-4 pb-12 flex justify-center animate-fade-in-up" style={{ animationDelay: '0.5s' }}>
+        <button
+          onClick={downloadResultImage}
+          disabled={isDownloading}
+          className={`flex items-center px-8 py-4 rounded-xl font-bold text-white transition-all active:scale-95 ${
+            isDownloading
+              ? 'bg-indigo-300 cursor-not-allowed'
+              : 'bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200'
+          }`}
+        >
+          <Download size={20} className="mr-2" />
+          {isDownloading ? '產生中...' : '下載測驗結果 PNG'}
+        </button>
       </div>
 
       <style
